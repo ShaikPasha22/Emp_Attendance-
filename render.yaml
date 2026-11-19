@@ -37,8 +37,9 @@ services:
         sync: false
       - key: PROXY_SECRET
         sync: false
+      # "brevo" or "resend" in production ("console" only logs emails). Set in the dashboard with EMAIL_API_KEY.
       - key: EMAIL_PROVIDER
-        value: console
+        sync: false
       - key: EMAIL_API_KEY
         sync: false
       - key: EMAIL_FROM

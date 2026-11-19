@@ -5,7 +5,8 @@ import { Clock, LogIn, LogOut, MapPin, MapPinOff, Navigation, RotateCcw } from '
 import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
 import { api, ApiError, errorMessage } from '../lib/api';
 import { elapsed, formatDuration, formatTime } from '../lib/format';
-import { distanceMeters, GeoError, getCurrentPosition } from '../lib/geo';
+import { distanceMeters, GeoError, getCurrentPosition, useGeoPermission } from '../lib/geo';
+import { LocationPrompt } from './LocationPrompt';
 import { isAddressPending } from './PlaceLink';
 import { PunchTimeline } from './PunchTimeline';
 import { Button } from './ui/Button';
@@ -65,6 +66,8 @@ export function ClockCard({ onPunched }: { onPunched?: () => void }) {
   const [location, setLocation] = useState<LocationState>({ kind: 'idle' });
   const [blocked, setBlocked] = useState<string | null>(null);
   const [showMap, setShowMap] = useState(false);
+  const permission = useGeoPermission();
+  const [prompt, setPrompt] = useState({ open: false, dismissed: false, blocked: false });
 
   const t = today.data;
   const office = t?.office ?? null;
@@ -80,20 +83,21 @@ export function ClockCard({ onPunched }: { onPunched?: () => void }) {
       return point;
     } catch (err) {
       setLocation({ kind: 'error', message: err instanceof GeoError ? err.message : 'Could not get your location.' });
+      // Blocked: show how to turn it back on, even if the prompt was dismissed earlier.
+      if (err instanceof GeoError && err.code === 'DENIED') setPrompt((p) => ({ ...p, open: true, blocked: true }));
       throw err;
     }
   }, [hasGeofence, office, t?.restrictions.maxAccuracyMeters]);
 
-  // If location permission is already granted, show "inside / outside office" before the tap.
+  // If location permission is already granted, show "inside / outside office" before the tap;
+  // otherwise ask for it straight away rather than waiting for the clock-in tap to fail.
   useEffect(() => {
-    if (!t || !needsLocation || location.kind !== 'idle') return;
-    navigator.permissions
-      ?.query({ name: 'geolocation' as PermissionName })
-      .then((p) => {
-        if (p.state === 'granted') locate().catch(() => {});
-      })
-      .catch(() => {});
-  }, [t, needsLocation, location.kind, locate]);
+    if (!t || !needsLocation) return;
+    if (permission === 'granted' && location.kind === 'idle') locate().catch(() => {});
+    if ((permission === 'prompt' || permission === 'denied') && !prompt.dismissed) setPrompt((p) => (p.open ? p : { ...p, open: true }));
+  }, [t, needsLocation, permission, location.kind, locate, prompt.dismissed]);
+
+  const closePrompt = useCallback(() => setPrompt({ open: false, dismissed: true, blocked: false }), []);
 
   const punch = useMutation({
     mutationFn: async (kind: 'in' | 'out') => {
@@ -125,6 +129,9 @@ export function ClockCard({ onPunched }: { onPunched?: () => void }) {
 
   return (
     <Card className="overflow-hidden">
+      {needsLocation && (
+        <LocationPrompt open={prompt.open} permission={permission} blocked={prompt.blocked} onEnable={locate} onClose={closePrompt} />
+      )}
       <div
         className={clsx(
           'px-5 pt-5 pb-6 text-center sm:px-8',

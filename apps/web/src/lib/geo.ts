@@ -1,6 +1,7 @@
 import type { GeoPoint } from '@app/shared';
+import { useEffect, useState } from 'react';
 
-type GeoErrorCode = 'DENIED' | 'UNAVAILABLE' | 'TIMEOUT' | 'UNSUPPORTED';
+export type GeoErrorCode = 'DENIED' | 'UNAVAILABLE' | 'TIMEOUT' | 'UNSUPPORTED';
 
 const MESSAGES: Record<GeoErrorCode, string> = {
   DENIED: 'Location permission is blocked. Allow location for this site in your browser settings, then try again.',
@@ -51,6 +52,33 @@ export function getCurrentPosition(targetAccuracy = 50, maxWaitMs = 8000): Promi
     );
     const timer = setTimeout(() => finish('TIMEOUT'), maxWaitMs);
   });
+}
+
+/**
+ * Live geolocation permission state ('unknown' where the Permissions API is missing, e.g. older Safari).
+ * Updates when the user changes the permission in browser settings.
+ */
+export function useGeoPermission() {
+  const [state, setState] = useState<PermissionState | 'unknown'>('unknown');
+  useEffect(() => {
+    let status: PermissionStatus | null = null;
+    let cancelled = false;
+    const update = () => status && setState(status.state);
+    navigator.permissions
+      ?.query({ name: 'geolocation' as PermissionName })
+      .then((s) => {
+        if (cancelled) return;
+        status = s;
+        update();
+        s.addEventListener('change', update);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+      status?.removeEventListener('change', update);
+    };
+  }, []);
+  return state;
 }
 
 /** Distance in metres (haversine) — used to show "inside / outside office" before clocking in. */
