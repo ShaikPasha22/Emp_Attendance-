@@ -32,6 +32,9 @@ async function parseError(res: Response): Promise<ApiError> {
     if (res.status === 503 || res.status === 502) {
       return new ApiError(res.status, 'UNAVAILABLE', 'The server is waking up. Please try again in a few seconds.');
     }
+    if (res.status === 429) {
+      return new ApiError(res.status, 'RATE_LIMITED', 'Too many requests right now. Please wait a few seconds and try again.');
+    }
     return new ApiError(res.status, 'UNKNOWN', 'Something went wrong. Please try again.');
   }
 }
@@ -53,7 +56,8 @@ export function refreshSession(): Promise<LoginResponse | null> {
           await new Promise((r) => setTimeout(r, 300));
           continue;
         }
-        if (res.status >= 500) throw err;
+        // Server trouble or rate limiting is temporary: keep the session instead of signing the user out.
+        if (res.status >= 500 || res.status === 429) throw err;
         accessToken = null;
         return null;
       }

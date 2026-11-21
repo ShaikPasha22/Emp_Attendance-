@@ -12,6 +12,11 @@
     // Only /api/* runs the Worker; everything else is served straight from the CDN.
     "run_worker_first": ["/api/*"],
   },
+  // Keep-alive: Render's free instance sleeps after 15 min idle, and while asleep Render's edge
+  // answers with a 429 bot challenge instead of waking it. Pinging /healthz (no DB access, so
+  // Neon can still scale to zero) every 5 minutes keeps it awake. 24/7 uses ~744 of the
+  // 750 free instance-hours a month, so this must stay the only free service on the account.
+  "triggers": { "crons": ["*/5 * * * *"] },
   "vars": {
     "API_ORIGIN": "https://attendance-api-mb8q.onrender.com",
   },
