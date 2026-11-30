@@ -346,6 +346,45 @@ describe('access control', () => {
   });
 });
 
+describe('HR mapping', () => {
+  it('maps employees to an HR Business Partner, who then sees only them', async () => {
+    const hrbpProfile = await prisma.permissionProfile.findUniqueOrThrow({ where: { name: 'HR Business Partner' } });
+    const partner = await createEmployee('hrbp');
+    await prisma.user.update({ where: { id: partner.id }, data: { profileId: hrbpProfile.id } });
+    const mapped = await createEmployee('mapped');
+    const other = await createEmployee('unmapped');
+    const hrbp = (await login(email('hrbp'))).token;
+
+    // No business units, locations or mapped employees yet: they see nobody.
+    expect((await api.get(`/api/v1/admin/employees/${mapped.id}`).set(auth(hrbp))).status).toBe(404);
+
+    const res = await api.put('/api/v1/admin/hr-mapping').set(auth(hr)).send({ employeeIds: [mapped.id], hrPartnerId: partner.id });
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+
+    expect((await api.get(`/api/v1/admin/employees/${mapped.id}`).set(auth(hrbp))).status).toBe(200);
+    expect((await api.get(`/api/v1/admin/employees/${other.id}`).set(auth(hrbp))).status).toBe(404);
+    const list = await api.get('/api/v1/admin/employees').query({ q: RUN }).set(auth(hrbp));
+    expect(list.body.items.map((i: { id: string }) => i.id)).toEqual([mapped.id]);
+
+    const board = await api.get('/api/v1/admin/hr-mapping').set(auth(hr));
+    expect(board.status).toBe(200);
+    expect(board.body.partners.some((p: { id: string }) => p.id === partner.id)).toBe(true);
+    expect(board.body.employees.find((e: { id: string }) => e.id === mapped.id).hrPartnerId).toBe(partner.id);
+
+    // Unassigning takes them out of scope again.
+    await api.put('/api/v1/admin/hr-mapping').set(auth(hr)).send({ employeeIds: [mapped.id], hrPartnerId: null });
+    expect((await api.get(`/api/v1/admin/employees/${mapped.id}`).set(auth(hrbp))).status).toBe(404);
+  });
+
+  it('only accepts HR Business Partners as targets and only admins can map', async () => {
+    const target = await createEmployee('target');
+    const notHr = await createEmployee('nothr');
+    const bad = await api.put('/api/v1/admin/hr-mapping').set(auth(hr)).send({ employeeIds: [target.id], hrPartnerId: notHr.id });
+    expect(bad.status).toBe(400);
+    expect((await api.get('/api/v1/admin/hr-mapping').set(auth(manager))).status).toBe(403);
+  });
+});
+
 describe('reports', () => {
   it('exports clock-in location names and map links', async () => {
     const today = new Date().toISOString().slice(0, 10);

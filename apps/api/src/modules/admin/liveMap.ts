@@ -41,13 +41,18 @@ async function liveScope(actor: AuthUser): Promise<LiveScope> {
       )
     : new Set<string>();
   if (!isHr && team.size === 0) throw forbidden('The live map is available to managers and HR.');
+  // Punch events don't carry the HR mapping, so look up an HRBP's directly assigned employees once.
+  const assigned =
+    isHr && actor.scope === 'ASSIGNED'
+      ? new Set((await prisma.user.findMany({ where: { hrPartnerId: actor.id }, select: { id: true } })).map((u) => u.id))
+      : new Set<string>();
 
   const or: Prisma.UserWhereInput[] = [];
   if (isHr) or.push(employeeScopeWhere(actor));
   if (team.size) or.push({ id: { in: [...team] } });
   return {
     where: { OR: or },
-    matches: (e) => team.has(e.userId) || (isHr && inHrScope(actor, e)),
+    matches: (e) => team.has(e.userId) || (isHr && (assigned.has(e.userId) || inHrScope(actor, e))),
   };
 }
 

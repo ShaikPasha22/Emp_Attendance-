@@ -185,6 +185,32 @@ export interface EmployeeListItem {
   lastLoginAt: string | null;
 }
 
+export interface HrMappingPartner {
+  id: string;
+  name: string;
+  employeeCode: string;
+  designation: string | null;
+  status: UserStatus;
+  /** Business units / locations this HRBP already covers, on top of directly mapped employees. */
+  coverage: string[];
+}
+
+export interface HrMappingEmployee {
+  id: string;
+  name: string;
+  employeeCode: string;
+  status: UserStatus;
+  department: string | null;
+  designation: string | null;
+  location: string | null;
+  hrPartnerId: string | null;
+}
+
+export interface HrMappingBoard {
+  partners: HrMappingPartner[];
+  employees: HrMappingEmployee[];
+}
+
 export interface LiveDashboard {
   date: string;
   totals: {

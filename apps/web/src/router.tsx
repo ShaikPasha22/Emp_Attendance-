@@ -109,6 +109,7 @@ export const router = createBrowserRouter([
           { path: 'attendance', element: page(() => import('./admin/AttendanceRecordsPage')) },
           { path: 'employees', element: page(() => import('./admin/EmployeesPage')) },
           { path: 'employees/:id', element: page(() => import('./admin/EmployeeDetailPage')) },
+          { path: 'hr-mapping', element: page(() => import('./admin/HrMappingPage')) },
           { path: 'reports', element: page(() => import('./admin/ReportsPage')) },
           { path: 'settings', element: <Navigate to="/admin/settings/organization" replace /> },
           { path: 'settings/organization', element: page(() => import('./admin/settings/OrganizationPage')) },

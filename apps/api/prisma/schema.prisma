@@ -140,6 +140,8 @@ model User {
   /// Direct shift assignment (overrides applicability rules)
   shiftId                String?
   managerId              String?
+  /// HR Business Partner directly responsible for this employee (adds to their ASSIGNED scope)
+  hrPartnerId            String?
   profileId              String
   /// HRBP data scope (used when profile scope = ASSIGNED)
   hrScopeBusinessUnitIds String[]     @default([])
@@ -159,6 +161,8 @@ model User {
   shift        Shift?            @relation(fields: [shiftId], references: [id], onDelete: SetNull)
   manager      User?             @relation("Reports", fields: [managerId], references: [id], onDelete: SetNull)
   reports      User[]            @relation("Reports")
+  hrPartner    User?             @relation("HrPartner", fields: [hrPartnerId], references: [id], onDelete: SetNull)
+  hrAssignees  User[]            @relation("HrPartner")
   profile      PermissionProfile @relation(fields: [profileId], references: [id])
 
   devices       Device[]
@@ -171,6 +175,7 @@ model User {
 
   @@index([status])
   @@index([managerId])
+  @@index([hrPartnerId])
   @@index([departmentId])
   @@index([locationId])
 }

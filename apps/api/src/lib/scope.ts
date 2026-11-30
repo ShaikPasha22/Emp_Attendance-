@@ -3,23 +3,28 @@ import type { AuthUser } from '../types/express';
 
 /**
  * Prisma filter limiting which employees an HR user can see/act on:
- * COMPANY = everyone, ASSIGNED (HRBP) = their business units / locations, SELF = nobody else.
+ * COMPANY = everyone, ASSIGNED (HRBP) = employees mapped to them directly plus their business units /
+ * locations, SELF = nobody else.
  */
 export function employeeScopeWhere(actor: AuthUser): Prisma.UserWhereInput {
   if (actor.scope === 'COMPANY') return {};
   if (actor.scope === 'ASSIGNED') {
-    const or: Prisma.UserWhereInput[] = [];
+    const or: Prisma.UserWhereInput[] = [{ hrPartnerId: actor.id }];
     if (actor.hrScopeBusinessUnitIds.length) or.push({ businessUnitId: { in: actor.hrScopeBusinessUnitIds } });
     if (actor.hrScopeLocationIds.length) or.push({ locationId: { in: actor.hrScopeLocationIds } });
-    return or.length ? { OR: or } : { id: '__none__' };
+    return { OR: or };
   }
   return { id: '__none__' };
 }
 
-export function inHrScope(actor: AuthUser, user: { businessUnitId: string | null; locationId: string | null }) {
+export function inHrScope(
+  actor: AuthUser,
+  user: { businessUnitId: string | null; locationId: string | null; hrPartnerId?: string | null },
+) {
   if (actor.scope === 'COMPANY') return true;
   if (actor.scope === 'ASSIGNED') {
     return (
+      (!!user.hrPartnerId && user.hrPartnerId === actor.id) ||
       (!!user.businessUnitId && actor.hrScopeBusinessUnitIds.includes(user.businessUnitId)) ||
       (!!user.locationId && actor.hrScopeLocationIds.includes(user.locationId))
     );

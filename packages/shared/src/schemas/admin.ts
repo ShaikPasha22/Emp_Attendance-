@@ -39,6 +39,13 @@ export type InviteEmployeeInput = z.infer<typeof inviteEmployeeSchema>;
 
 export const updateEmployeeSchema = employeeBaseSchema.partial();
 
+/** Move employees under an HR Business Partner (or back to unassigned with `null`). */
+export const hrMappingUpdateSchema = z.object({
+  employeeIds: z.array(idSchema).min(1).max(500),
+  hrPartnerId: idSchema.nullable(),
+});
+export type HrMappingUpdateInput = z.infer<typeof hrMappingUpdateSchema>;
+
 export const bulkInviteSchema = z.object({
   employees: z
     .array(

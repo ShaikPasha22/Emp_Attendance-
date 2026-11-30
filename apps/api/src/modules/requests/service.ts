@@ -29,7 +29,7 @@ export async function workflowLevels(type: RequestType, tx: Tx = prisma) {
 }
 
 const requestInclude = {
-  user: { select: { id: true, firstName: true, lastName: true, employeeCode: true, managerId: true, businessUnitId: true, locationId: true, department: { select: { name: true } } } },
+  user: { select: { id: true, firstName: true, lastName: true, employeeCode: true, managerId: true, hrPartnerId: true, businessUnitId: true, locationId: true, department: { select: { name: true } } } },
   approvals: { include: { approver: { select: { firstName: true, lastName: true } } }, orderBy: { createdAt: 'asc' as const } },
 } satisfies Prisma.RequestInclude;
 
@@ -72,7 +72,7 @@ export function canAct(actor: AuthUser, r: RequestWithRelations, level = r.curre
 async function approverIdsFor(tx: Tx, r: { userId: string; levels: unknown }, level: number) {
   const lvl = (r.levels as { approverType: ApproverType }[])[level];
   if (!lvl) return [];
-  const user = await tx.user.findUniqueOrThrow({ where: { id: r.userId }, select: { managerId: true, businessUnitId: true, locationId: true } });
+  const user = await tx.user.findUniqueOrThrow({ where: { id: r.userId }, select: { managerId: true, hrPartnerId: true, businessUnitId: true, locationId: true } });
   if (lvl.approverType === 'REPORTING_MANAGER') return user.managerId ? [user.managerId] : [];
   const hr = await usersWithPermission(PERMISSIONS.REQUESTS_APPROVE_HR, tx);
   return hr
@@ -80,7 +80,8 @@ async function approverIdsFor(tx: Tx, r: { userId: string; levels: unknown }, le
     .filter((h) =>
       h.profile.scope === 'COMPANY' ||
       (h.profile.scope === 'ASSIGNED' &&
-        ((!!user.businessUnitId && h.hrScopeBusinessUnitIds.includes(user.businessUnitId)) ||
+        (user.hrPartnerId === h.id ||
+          (!!user.businessUnitId && h.hrScopeBusinessUnitIds.includes(user.businessUnitId)) ||
           (!!user.locationId && h.hrScopeLocationIds.includes(user.locationId)))),
     )
     .map((h) => h.id);
